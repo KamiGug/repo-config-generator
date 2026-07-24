@@ -1,0 +1,164 @@
+version: "3"
+
+vars:
+  PROJECT_NAME: "{{.PROJECT_NAME | default .USER_WORKING_DIR | base}}"
+  CONFIG_GENERATED_FOR: rust
+
+  RUST_ROOT_PATH: .
+  RUST_BUILD_PATH: target
+
+tasks:
+  default:
+    cmds:
+      - task: check
+
+  run:
+    cmds:
+      - |
+        ./target/debug/{{.PROJECT_NAME}}
+
+
+  lint:
+    desc: Lint staged Rust files
+    cmds:
+      - |
+        echo "TODO: lint staged files"
+
+  lint:all:
+    desc: Lint the entire project
+    dir: "{{.RUST_ROOT_PATH}}"
+    cmds:
+      - cargo fmt --all
+      - cargo clippy --workspace --all-targets --all-features --fix --allow-dirty
+      - cargo fmt --all --check
+      - cargo clippy --workspace --all-targets --all-features -- -D warnings
+
+  lint:fix:
+    desc: Fix staged files
+    cmds:
+      - |
+        echo "TODO: fix staged files"
+
+  lint:fix:all:
+    desc: Fix the whole project
+    dir: "{{.RUST_ROOT_PATH}}"
+    cmds:
+      - cargo fmt --all
+      - cargo clippy --workspace --all-targets --all-features --fix --allow-dirty
+
+  rust:lint:
+    cmds:
+      - task: lint
+
+  rust:lint:all:
+    cmds:
+      - task: lint:all
+
+  rust:lint:fix:
+    cmds:
+      - task: lint:fix
+
+  rust:lint:fix:all:
+    cmds:
+      - task: lint:fix:all
+
+  build:
+    deps:
+      - rust:build
+
+  rust:build:
+    desc: Build project
+    dir: "{{.RUST_ROOT_PATH}}"
+    cmds:
+      - cargo build
+
+  build:clean:
+    deps:
+      - rust:build:clean
+
+  rust:build:clean:
+    desc: Clean build artifacts
+    dir: "{{.RUST_ROOT_PATH}}"
+    cmds:
+      - cargo clean
+
+  test:
+    deps:
+      - rust:test
+
+  rust:test:
+    desc: Run tests
+    dir: "{{.RUST_ROOT_PATH}}"
+    cmds:
+      - cargo test
+
+  audit:
+    deps:
+      - rust:audit
+
+  rust:audit:
+    desc: Security audit
+    dir: "{{.RUST_ROOT_PATH}}"
+    cmds:
+      - cargo audit
+
+  install:
+    deps:
+      - rust:install
+
+  install:dev:
+    deps:
+      - rust:install:dev
+
+  rust:install:
+    desc: Download dependencies
+    dir: "{{.RUST_ROOT_PATH}}"
+    cmds:
+      - cargo fetch
+
+  rust:install:dev:
+    desc: Install development dependencies
+    dir: "{{.RUST_ROOT_PATH}}"
+    cmds:
+      - cargo fetch
+
+  todos:
+    desc: Generate TODO list grouped by file
+    cmds:
+      - |
+        tmpfile=$(mktemp)
+
+        # Choose search tool
+        if command -v rg >/dev/null 2>&1; then
+          SEARCH_CMD='rg --line-number --no-heading -e "\b(TODO|FIXME|FIX)\b"'
+        else
+          SEARCH_CMD='grep -nE "\b(TODO|FIXME|FIX)\b"'
+        fi
+
+        git ls-files | \
+        grep -vE '^([tT]askfile.yml|todos.txt)$' | \
+        while read -r file; do
+          eval $SEARCH_CMD "$file" 2>/dev/null | \
+          sed "s|^|$file:|"
+        done > "$tmpfile"
+
+        # Sort + group by file
+        sort "$tmpfile" | \
+        awk -F: '
+          {
+            file=$1
+            line=$2
+            text=$0
+
+            if (file != current_file) {
+              if (NR > 1) print ""
+              print file
+              current_file = file
+            }
+
+            sub(/^[^:]+:/, "", text)
+            print "  " text
+          }
+        ' > todos.txt
+
+        rm "$tmpfile"

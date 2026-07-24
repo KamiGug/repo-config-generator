@@ -1,0 +1,11 @@
+[package]
+name = "repo-conf-generator"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+bon = "3.9.3"
+jsonc-parser = "0.33.1"
+rnix = "0.14.0"
+rust-yaml = "1.1.0"
+toml_edit = "0.25.13"
